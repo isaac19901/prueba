@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#D92121">
+<title>CHIFA EXPRESS - Pedidos Online</title>
+<link rel="preconnect" href="https://cdn.tailwindcss.com">
+<script src="https://cdn.tailwindcss.com" defer></script>
+<style>
+    :root { --primary: #D92121; --primary-dark: #B91C1C; --secondary: #FBBF24; }
+    * { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .animate-slide-up { animation: slideUp 0.3s ease-out; }
+    @keyframes slideUp { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .product-card { transition: transform 0.2s; }
+    .product-card:hover { transform: translateY(-4px); }
+    .invalid { border-color: #EF4444 !important; animation: shake 0.3s; }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    .variant-active { border-color: var(--primary) !important; background-color: #FEF2F2; color: var(--primary); }
+</style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+    
+    <div id="status-bar" class="bg-black text-white text-center py-1 text-xs font-bold"></div>
+
+    <header class="bg-gradient-to-r from-red-600 to-red-700 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-3">
+            <div class="flex items-center justify-between mb-2">
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black tracking-tight">CHIFA EXPRESS</h1>
+                    <p class="text-[10px] text-red-100 uppercase tracking-widest">Sabor auténtico</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="searchToggle" class="p-2 hover:bg-red-500 rounded-full transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" stroke-width="2"/></svg>
+                    </button>
+                    <button id="cartBtn" class="relative bg-white text-red-600 p-2 rounded-full shadow-lg active:scale-90 transition">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" stroke-width="2"/></svg>
+                        <span id="cartCount" class="absolute -top-1 -right-1 bg-yellow-400 text-red-700 text-[10px] font-black rounded-full w-5 h-5 flex items-center justify-center border-2 border-red-600">0</span>
+                    </button>
+                </div>
+            </div>
+            <button id="headerGeoBtn" class="w-full bg-red-800/40 border border-red-400/50 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 hover:bg-red-800/60 transition">
+                <span id="headerGeoIcon">📍</span> <span id="headerGeoText">¿Llegamos a tu sector? Consulta aquí</span>
+            </button>
+        </div>
+        <div id="searchContainer" class="hidden px-4 pb-3 animate-slide-up">
+            <input type="text" id="searchInput" placeholder="Buscar mi plato favorito..." class="w-full p-2 rounded-lg text-gray-800 text-sm focus:ring-2 focus:ring-yellow-400">
+        </div>
+    </header>
+
+    <div class="bg-yellow-400 text-red-900 py-2 text-center text-xs font-bold shadow-sm">
+        🛵 Envío gratis hasta 4km | Pago en efectivo o transferencia
+    </div>
+
+    <nav class="bg-white border-b sticky top-[108px] md:top-[116px] z-30 overflow-x-auto scrollbar-hide shadow-sm">
+        <div id="categoryNav" class="max-w-7xl mx-auto px-4 py-3 flex gap-2"></div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-6 mb-24">
+        <div id="productsContainer" class="space-y-10"></div>
+    </main>
+
+    <div id="variantModal" class="fixed inset-0 z-50 hidden flex items-end md:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-t-3xl md:rounded-2xl p-6 animate-slide-up">
+            <div class="flex justify-between items-start mb-4">
+                <h3 id="variantTitle" class="text-xl font-black">Selecciona el tamaño</h3>
+                <button onclick="closeVariantModal()" class="text-gray-400 p-1">✕</button>
+            </div>
+            <div id="variantOptions" class="space-y-3 mb-6"></div>
+            <button id="confirmVariantBtn" class="w-full bg-red-600 text-white py-4 rounded-xl font-bold uppercase">Agregar al pedido</button>
+        </div>
+    </div>
+
+    <div id="cartDrawer" class="fixed inset-0 z-50 hidden">
+        <div id="cartOverlay" class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+        <div class="absolute right-0 top-0 h-full w-full md:w-[400px] bg-white shadow-2xl flex flex-col animate-slide-up">
+            <div class="p-4 bg-red-600 text-white flex justify-between items-center">
+                <h2 class="font-bold text-lg">Tu Pedido</h2>
+                <button id="closeCart" class="text-white">✕</button>
+            </div>
+            <div id="cartItems" class="flex-1 overflow-y-auto p-4 space-y-4"></div>
+            
+            <div id="checkoutForm" class="hidden p-4 border-t bg-gray-50 space-y-3">
+                <input type="text" id="nombre" placeholder="Nombre completo" class="w-full p-2 border rounded">
+                <input type="tel" id="telefono" placeholder="Teléfono" class="w-full p-2 border rounded">
+                <input type="text" id="direccion" placeholder="Dirección exacta" class="w-full p-2 border rounded">
+                <button id="geoBtn" class="w-full bg-blue-600 text-white py-2 rounded font-bold text-sm">📍 Validar Ubicación</button>
+                <p id="geoStatus" class="text-[10px] text-center text-gray-500"></p>
+            </div>
+
+            <div class="p-4 border-t space-y-3 bg-white">
+                <div class="flex justify-between font-black text-xl">
+                    <span>Total:</span>
+                    <span id="cartTotal" class="text-red-600">$0.00</span>
+                </div>
+                <button id="continueBtn" class="w-full bg-red-600 text-white py-4 rounded-xl font-bold uppercase tracking-wide">Continuar</button>
+                <div id="paymentButtons" class="hidden grid grid-cols-2 gap-2">
+                    <button id="cashBtn" class="bg-green-600 text-white py-3 rounded-xl font-bold">💵 Efectivo</button>
+                    <button id="cardBtn" class="bg-blue-600 text-white py-3 rounded-xl font-bold">🏦 Transf.</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="bg-[#D92121] text-white py-12 px-6">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-10">
+            <div>
+                <h3 class="text-xl font-bold mb-6">Conócenos</h3>
+                <ul class="space-y-3 text-sm font-medium opacity-90">
+                    <li>Av. Mariana de Jesús e Italia[cite: 3]</li>
+                    <li>0978725058[cite: 3]</li>
+                    <li>www.ChifaExpressQuito.com[cite: 3]</li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="text-xl font-bold mb-6">Redes sociales</h3>
+                <ul class="space-y-3 text-sm font-medium opacity-90">
+                    <li><a href="#" class="hover:underline">Instagram</a></li>
+                    <li><a href="#" class="hover:underline">Facebook</a></li>
+                    <li><a href="#" class="hover:underline">TikTok</a></li>
+                </ul>
+            </div>
+            <div>
+                <h3 class="text-xl font-bold mb-6">Mi cuenta</h3>
+                <ul class="space-y-3 text-sm font-medium opacity-90">
+                    <li><a href="#" class="hover:underline">Pedir</a></li>
+                    <li><a href="#" class="hover:underline">Iniciar sesión</a></li>
+                </ul>
+            </div>
+        </div>
+    </footer>
+
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/80">
+        <div class="bg-white rounded-2xl p-6 text-center max-w-sm w-full">
+            <div class="text-5xl mb-4">🍜</div>
+            <h3 class="text-xl font-bold mb-2">¡Pedido enviado!</h3>
+            <p class="text-gray-600 text-sm mb-6">Estamos preparando tu comida. Revisa tu WhatsApp para la confirmación.</p>
+            <button id="closeConfirm" class="w-full bg-red-600 text-white py-3 rounded-xl font-bold">Excelente</button>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full text-white font-bold shadow-2xl z-50 hidden"></div>
+
+<script>
+const WHATSAPP_NUMBER = '593978725058';
+const STORE_LOCATION = { lat: -0.188897, lng: -78.490014, radiusKm: 4 };
+const STORE_HOURS = { open: 11, close: 22 }; 
+
+let clientCoords = null;
+
+const PRODUCTS = {
+    'Combos': { name: '🍱 Combos', items: [
+        { id: 'c1', name: 'Combo 1', desc: 'Medio Chaulafán Especial + Sopa + Bebida', price: 5.25, img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400' },
+        { id: 'c2', name: 'Combo 2', desc: 'Medio Tallarín Especial + Sopa + Bebida', price: 5.50, img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400' },
+        { id: 'c3', name: 'Combo 3', desc: 'Medio Pollo con Verdura + Medio Chaulafán Huevo + Sopa + Bebida', price: 5.75, img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'c5', name: 'Combo 5', desc: 'Medio Chancho Agridulce + Medio Chaulafán Huevo + Sopa + Bebida', price: 5.75, img: 'https://images.unsplash.com/photo-1525755662778-989d0524087e?w=400' },
+        { id: 'c6', name: 'Combo 6', desc: 'Medio Camarón con Verduras + Medio Chaulafán Huevo + Sopa + Bebida', price: 6.00, img: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?w=400' }
+    ]},
+    'Entradas': { name: '🥟 Entradas', items: [
+        { id: 'en1', name: 'Wantán Frito', desc: 'Sin relleno con salsa agridulce', price: 3.25, img: 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=400' },
+        { id: 'en2', name: 'Wantán Frito Junior', desc: 'Porción pequeña', price: 2.35, img: 'https://images.unsplash.com/photo-1541696432-82c6da8ce7bf?w=400' },
+        { id: 'en3', name: 'Wantán Relleno', desc: 'Camarón o Queso (10 unidades)', price: 4.50, img: 'https://images.unsplash.com/photo-1563245394-57d5700550b9?w=400' },
+        { id: 'en4', name: 'Rollitos Primavera', desc: 'Col, zanahoria y pollo (12 unidades)', price: 4.50, img: 'https://images.unsplash.com/photo-1544145945-f904253db0ad?w=400' },
+        { id: 'en5', name: 'Dumpling', desc: 'Chancho y nabo chino (15 unidades)', price: 6.00, img: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=400' },
+        { id: 'en6', name: 'Dumpling Junior', desc: 'Chancho y nabo chino (10 unidades)', price: 4.00, img: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=400' },
+        { id: 'en7', name: 'Baozi', desc: 'Relleno de carne de chancho (unidad)', price: 1.00, img: 'https://images.unsplash.com/photo-1505575967455-40e256f73376?w=400' },
+        { id: 'en8', name: 'Papas Fritas', desc: 'Porción de papas clásicas', price: 2.50, img: 'https://images.unsplash.com/photo-1573016608438-301f642afd7a?w=400' }
+    ]},
+    'Sopas': { name: '🥣 Sopas y Caldos', items: [
+        { id: 's1', name: 'Wantán Caldo', desc: 'Caldo con wantanes rellenos', variants: [{ label: 'Junior', price: 2.50 }, { label: 'Grande', price: 3.75 }], img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's2', name: 'Caldo de Gallina', desc: 'Sopa tradicional de gallina', variants: [{ label: 'Junior', price: 2.50 }, { label: 'Grande', price: 3.25 }], img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's3', name: 'Caldo de Res', desc: 'Sopa de carne de res', variants: [{ label: 'Junior', price: 2.50 }, { label: 'Grande', price: 3.25 }], img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's4', name: 'Sopa Pac Pow', desc: 'Sopa agripicante tradicional', variants: [{ label: 'Junior', price: 2.50 }, { label: 'Grande', price: 3.25 }], img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's5', name: 'Sopa Chop Suey', desc: 'Sopa de vegetales y carne', variants: [{ label: 'Junior', price: 2.50 }, { label: 'Grande', price: 3.25 }], img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's6', name: 'Sopa de Tomate', desc: 'Sopa ligera de tomate', price: 2.50, img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' },
+        { id: 's7', name: 'Consomé Natural', desc: 'Consomé simple', price: 0.75, img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400' }
+    ]},
+    'Chaulafanes': { name: '🍚 Arroz y Chaufa', items: [
+        { id: 'ch1', name: 'Chaulafán Especial', desc: 'Pollo, cerdo y camarón', variants: [{ label: 'Junior', price: 3.25 }, { label: 'Grande', price: 4.50 }], img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'ch2', name: 'Chaulafán de Pollo', desc: 'Clásico de pollo', variants: [{ label: 'Junior', price: 3.15 }, { label: 'Grande', price: 4.40 }], img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'ch3', name: 'Chaulafán de Camarón', desc: 'Con camarones seleccionados', variants: [{ label: 'Junior', price: 3.75 }, { label: 'Grande', price: 5.75 }], img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'ch4', name: 'Chaulafán de Huevo', desc: 'Arroz frito con huevo', price: 3.00, img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'ch5', name: 'Chaulafán Vegetales', desc: 'Mix de vegetales frescos', variants: [{ label: 'Junior', price: 3.15 }, { label: 'Grande', price: 4.40 }], img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' }
+    ]},
+    'Tallarines': { name: '🍝 Tallarines', items: [
+        { id: 't1', name: 'Tallarín Especial', desc: 'Carnes mixtas y vegetales', variants: [{ label: 'Junior', price: 3.75 }, { label: 'Grande', price: 6.00 }], img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400' },
+        { id: 't2', name: 'Tallarín con Pollo', desc: 'Pollo y vegetales al wok', price: 5.90, img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400' },
+        { id: 't3', name: 'Tallarín con Camarón', desc: 'Camarón fresco y vegetales', price: 6.50, img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400' },
+        { id: 't4', name: 'Tallarín Vegetariano', desc: 'Solo vegetales frescos', price: 5.50, img: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?w=400' }
+    ]},
+    'Salteados': { name: '🔥 Salteados (con arroz)', items: [
+        { id: 'sa1', name: 'Pollo con Verduras', desc: 'Salteado clásico', price: 5.75, img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'sa2', name: 'Lomo con Verduras', desc: 'Carne de res salteada', price: 5.75, img: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?w=400' },
+        { id: 'sa3', name: 'Chancho Agridulce', desc: 'Cerdo con salsa especial', price: 6.00, img: 'https://images.unsplash.com/photo-1525755662778-989d0524087e?w=400' },
+        { id: 'sa4', name: 'Camarón con Verduras', desc: 'Camarones al wok', price: 6.25, img: 'https://images.unsplash.com/photo-1559339352-11d035aa65de?w=400' }
+    ]},
+    'Combinados': { name: '🍱 Combinados Express', items: [
+        { id: 'co1', name: 'Combinado 1', desc: 'Chaufa Pollo + 8 Camarón Apanado + Papas + Bebida', price: 4.49, img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400' },
+        { id: 'co2', name: 'Combinado 2', desc: 'Chaufa Pollo + 2 Alitas Soya + Papas + Bebida', price: 4.99, img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400' },
+        { id: 'co4', name: 'Combinado 4', desc: 'Chaufa Pollo o Especial + Chancho Agridulce + Wantán + Bebida', price: 5.90, img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400' },
+        { id: 'cov', name: 'Combinado Vegetariano', desc: 'Chaufa Veg. + Tallarín Veg. + Ensalada + Bebida', price: 5.50, img: 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=400' }
+    ]},
+    'Bebidas': { name: '🥤 Bebidas', items: [
+        { id: 'b1', name: 'Limonada', desc: 'Vaso personal', price: 1.00, img: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400' },
+        { id: 'b2', name: 'Jarra de Limonada', desc: 'Ideal para compartir', price: 4.00, img: 'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=400' },
+        { id: 'b3', name: 'Pepsi / Coca-Cola 1L', desc: 'Botella mediana', price: 1.50, img: 'https://images.unsplash.com/photo-1581006852262-e4307cf6283a?w=400' },
+        { id: 'b4', name: 'Fuze Tea 550ml', desc: 'Té helado', price: 1.00, img: 'https://images.unsplash.com/photo-1581006852262-e4307cf6283a?w=400' }
+    ]}
+};
+
+let cart = [];
+let geoVerified = false;
+let currentItemForVariant = null;
+let selectedVariantIndex = 0;
+
+function init() {
+    renderCategories();
+    renderProducts();
+    checkStoreStatus();
+    setupSearch();
+    document.getElementById('headerGeoBtn').onclick = verifyGeo;
+}
+
+function checkStoreStatus() {
+    const hour = new Date().getHours();
+    const bar = document.getElementById('status-bar');
+    if (hour >= STORE_HOURS.open && hour < STORE_HOURS.close) {
+        bar.textContent = "🟢 ABIERTO AHORA - PIDE YA";
+        bar.className = "bg-green-600 text-white text-center py-1 text-[10px] font-bold";
+    } else {
+        bar.textContent = "🔴 CERRADO - ABRIMOS A LAS 11:00 AM";
+        bar.className = "bg-red-700 text-white text-center py-1 text-[10px] font-bold";
+    }
+}
+
+function setupSearch() {
+    const btn = document.getElementById('searchToggle');
+    const container = document.getElementById('searchContainer');
+    const input = document.getElementById('searchInput');
+    btn.onclick = () => container.classList.toggle('hidden');
+    input.oninput = (e) => {
+        const term = e.target.value.toLowerCase();
+        document.querySelectorAll('.product-card').forEach(card => {
+            const name = card.dataset.name.toLowerCase();
+            card.style.display = name.includes(term) ? 'block' : 'none';
+        });
+    };
+}
+
+function renderCategories() {
+    const nav = document.getElementById('categoryNav');
+    nav.innerHTML = Object.keys(PRODUCTS).map(key => `
+        <button onclick="scrollToCat('${key}')" class="px-5 py-2 bg-gray-100 rounded-full text-xs font-bold whitespace-nowrap active:bg-red-600 active:text-white transition">
+            ${PRODUCTS[key].name}
+        </button>
+    `).join('');
+}
+
+function scrollToCat(id) {
+    document.getElementById(`sec-${id}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderProducts() {
+    const container = document.getElementById('productsContainer');
+    container.innerHTML = Object.keys(PRODUCTS).map(key => `
+        <section id="sec-${key}">
+            <h2 class="text-xl font-black mb-4 flex items-center gap-2">
+                <span class="w-1 h-6 bg-red-600 rounded"></span> ${PRODUCTS[key].name}
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                ${PRODUCTS[key].items.map(item => `
+                    <div class="product-card bg-white rounded-2xl shadow-sm border p-3 flex gap-4" data-name="${item.name}">
+                        <div class="w-24 h-24 bg-red-50 rounded-xl flex items-center justify-center text-4xl">${ {'Combos':'🍱','Entradas':'🥟','Sopas':'🥣','Chaulafanes':'🍚','Tallarines':'🍝','Salteados':'🔥','Combinados':'🍱','Bebidas':'🥤'}[key] }</div>
+                        <div class="flex-1">
+                            <h3 class="font-bold text-sm">${item.name}</h3>
+                            <p class="text-[11px] text-gray-500 line-clamp-2 mt-1">${item.desc}</p>
+                            <div class="flex justify-between items-center mt-3">
+                                <span class="text-red-600 font-black text-lg">${item.variants ? 'Desde $' + item.variants[0].price.toFixed(2) : '$' + item.price.toFixed(2)}</span>
+                                <button onclick="handleAddToCart('${item.id}')" class="bg-red-600 text-white px-4 py-1.5 rounded-lg text-xs font-bold active:scale-90 transition">Añadir</button>
+                            </div>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        </section>
+    `).join('');
+}
+
+function handleAddToCart(id) {
+    if (!geoVerified) {
+        showToast("Por favor, valida tu ubicación primero 📍", "bg-orange-500");
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
+    let item;
+    for (let cat in PRODUCTS) {
+        let found = PRODUCTS[cat].items.find(i => i.id === id);
+        if (found) item = found;
+    }
+    if (item.variants) openVariantModal(item);
+    else addToCart(item);
+}
+
+function openVariantModal(item) {
+    currentItemForVariant = item;
+    selectedVariantIndex = 0;
+    document.getElementById('variantTitle').textContent = item.name;
+    const optionsCont = document.getElementById('variantOptions');
+    optionsCont.innerHTML = item.variants.map((v, idx) => `
+        <button onclick="selectVariant(${idx})" id="v-opt-${idx}" class="w-full flex justify-between items-center p-4 border-2 rounded-xl font-bold transition ${idx === 0 ? 'variant-active border-red-600' : 'border-gray-100'}">
+            <span>${v.label}</span>
+            <span>$${v.price.toFixed(2)}</span>
+        </button>
+    `).join('');
+    document.getElementById('variantModal').classList.remove('hidden');
+}
+
+function selectVariant(index) {
+    selectedVariantIndex = index;
+    document.querySelectorAll('#variantOptions button').forEach(b => b.classList.remove('variant-active', 'border-red-600'));
+    document.getElementById(`v-opt-${index}`).classList.add('variant-active', 'border-red-600');
+}
+
+function closeVariantModal() {
+    document.getElementById('variantModal').classList.add('hidden');
+}
+
+document.getElementById('confirmVariantBtn').onclick = () => {
+    const variant = currentItemForVariant.variants[selectedVariantIndex];
+    const customizedItem = {
+        ...currentItemForVariant,
+        id: `${currentItemForVariant.id}-${variant.label}`,
+        name: `${currentItemForVariant.name} (${variant.label})`,
+        price: variant.price
+    };
+    addToCart(customizedItem);
+    closeVariantModal();
+};
+
+function addToCart(item) {
+    const exist = cart.find(i => i.id === item.id);
+    if (exist) exist.qty++;
+    else cart.push({...item, qty: 1});
+    updateUI();
+    showToast(`✅ ${item.name} agregado`, 'bg-green-600');
+}
+
+function updateUI() {
+    const total = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+    const count = cart.reduce((s, i) => s + i.qty, 0);
+    document.getElementById('cartCount').textContent = count;
+    document.getElementById('cartTotal').textContent = `$${total.toFixed(2)}`;
+    const itemsCont = document.getElementById('cartItems');
+    if (cart.length === 0) {
+        itemsCont.innerHTML = `<div class="text-center py-10 text-gray-400 text-sm">Tu carrito está vacío 🥟</div>`;
+    } else {
+        itemsCont.innerHTML = cart.map(i => `
+            <div class="flex justify-between items-center bg-gray-50 p-3 rounded-xl">
+                <div>
+                    <p class="font-bold text-sm">${i.name}</p>
+                    <p class="text-red-600 font-bold text-xs">$${(i.price * i.qty).toFixed(2)}</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="changeQty('${i.id}', -1)" class="w-8 h-8 bg-gray-200 rounded-full">-</button>
+                    <span class="font-bold">${i.qty}</span>
+                    <button onclick="changeQty('${i.id}', 1)" class="w-8 h-8 bg-red-600 text-white rounded-full">+</button>
+                </div>
+            </div>
+        `).join('');
+    }
+}
+
+function changeQty(id, delta) {
+    const item = cart.find(i => i.id === id);
+    item.qty += delta;
+    if (item.qty <= 0) cart = cart.filter(i => i.id !== id);
+    updateUI();
+}
+
+document.getElementById('cartBtn').onclick = () => document.getElementById('cartDrawer').classList.remove('hidden');
+document.getElementById('closeCart').onclick = () => document.getElementById('cartDrawer').classList.add('hidden');
+document.getElementById('cartOverlay').onclick = () => document.getElementById('cartDrawer').classList.add('hidden');
+
+document.getElementById('continueBtn').onclick = () => {
+    if (cart.length === 0) return showToast("Agrega algo al carrito", "bg-red-600");
+    document.getElementById('checkoutForm').classList.remove('hidden');
+    document.getElementById('continueBtn').classList.add('hidden');
+    document.getElementById('paymentButtons').classList.remove('hidden');
+};
+
+document.getElementById('geoBtn').onclick = verifyGeo;
+
+async function reverseGeocode(lat, lon) {
+    try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+        const data = await response.json();
+        if (data.address) {
+            const street = data.address.road || data.address.suburb || data.address.city || "";
+            const house = data.address.house_number || "";
+            return `${street} ${house}`.trim();
+        }
+        return "";
+    } catch (error) {
+        return "";
+    }
+}
+
+function verifyGeo() {
+    const btn = document.getElementById('geoBtn');
+    const headerBtn = document.getElementById('headerGeoText');
+    const headerIcon = document.getElementById('headerGeoIcon');
+    const dirInput = document.getElementById('direccion');
+    
+    btn.textContent = "⌛ Buscando...";
+    headerBtn.textContent = "⌛ Consultando...";
+
+    navigator.geolocation.getCurrentPosition(async pos => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        clientCoords = { lat, lng };
+
+        const dist = getDist(STORE_LOCATION.lat, STORE_LOCATION.lng, lat, lng);
+        
+        if (dist <= STORE_LOCATION.radiusKm) {
+            geoVerified = true;
+            btn.className = "w-full bg-green-600 text-white py-2 rounded font-bold text-sm";
+            btn.textContent = "✅ Cobertura Confirmada";
+            document.getElementById('geoStatus').textContent = `Estás a ${dist.toFixed(1)}km del local.`;
+            
+            document.getElementById('headerGeoBtn').className = "w-full bg-green-600 border border-green-400 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition";
+            headerBtn.textContent = "Llegamos a tu sector (a " + dist.toFixed(1) + "km)";
+            headerIcon.textContent = "✅";
+
+            const address = await reverseGeocode(lat, lng);
+            if(address) dirInput.value = address;
+            
+            showToast("📍 Ubicación validada con éxito", "bg-green-600");
+        } else {
+            geoVerified = false;
+            showToast("Fuera de cobertura (Max 4km)", "bg-red-600");
+            btn.textContent = "📍 Reintentar Ubicación";
+            headerBtn.textContent = "Fuera de área (estás a " + dist.toFixed(1) + "km)";
+            headerIcon.textContent = "❌";
+        }
+    }, () => showToast("Activa el GPS para validar", "bg-red-600"));
+}
+
+function getDist(lat1, lon1, lat2, lon2) {
+    const R = 6371;
+    const dLat = (lat2-lat1) * Math.PI/180;
+    const dLon = (lon2-lon1) * Math.PI/180;
+    const a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+document.getElementById('cashBtn').onclick = () => sendOrder('EFECTIVO');
+document.getElementById('cardBtn').onclick = () => sendOrder('TRANSFERENCIA');
+
+function sendOrder(metodo) {
+    const n = document.getElementById('nombre').value;
+    const t = document.getElementById('telefono').value;
+    const d = document.getElementById('direccion').value;
+
+    if (!n || !t || !d || !geoVerified) return showToast("Completa tus datos y ubicación", "bg-red-600");
+
+    let msg = `*CHIFA EXPRESS - PEDIDO*%0A`;
+    msg += `*Cliente:* ${n}%0A*Telf:* ${t}%0A*Dir:* ${d}%0A*Pago:* ${metodo}%0A`;
+    
+    if(clientCoords) {
+        msg += `*Ubicación GPS:* https://www.google.com/maps?q=${clientCoords.lat},${clientCoords.lng}%0A`;
+    }
+    
+    msg += `%0A`;
+    cart.forEach(i => msg += `- ${i.qty}x ${i.name} ($${(i.price*i.qty).toFixed(2)})%0A`);
+    msg += `%0A*TOTAL: ${document.getElementById('cartTotal').textContent}*`;
+
+    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`, '_blank');
+    document.getElementById('confirmModal').classList.remove('hidden');
+}
+
+document.getElementById('closeConfirm').onclick = () => location.reload();
+
+function showToast(msg, color) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = `fixed bottom-10 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full text-white font-bold shadow-2xl z-50 animate-slide-up ${color}`;
+    toast.classList.remove('hidden');
+    setTimeout(() => toast.classList.add('hidden'), 3000);
+}
+
+init();
+</script>
+</body>
+</html>
